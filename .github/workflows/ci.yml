@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun scripts/install-basalt.ts "$RUNNER_TEMP/basalt"
+      - run: BASALT="$RUNNER_TEMP/basalt" bun test
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t "$IMAGE:ci" .
+      - name: The image starts, answers and stops cleanly
+        run: |
+          docker run --rm --entrypoint /usr/local/bin/basalt "$IMAGE:ci" --version
+          docker run -d --name cdc --read-only --tmpfs /tmp -p 9100:9100 -e FEEDS_REPO="$GITHUB_REPOSITORY" "$IMAGE:ci"
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://localhost:9100/healthz
+          docker stop cdc
+          docker logs cdc
+          test "$(docker inspect -f '{{.State.ExitCode}}' cdc)" = 0
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$IMAGE:ci" "$IMAGE:${GITHUB_REF_NAME#v}"
+          docker push "$IMAGE:${GITHUB_REF_NAME#v}"

@@ -1,0 +1,7 @@
+*
+!src
+!scripts
+!package.json
+!bun.lock
+!basalt.json
+!tsconfig.json
