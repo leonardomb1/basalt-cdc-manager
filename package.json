@@ -1,0 +1,16 @@
+{
+  "name": "basalt-cdc",
+  "private": true,
+  "scripts": {
+    "start": "bun src/main.ts",
+    "test": "bun test"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/bun": "^1.4.5"
+  },
+  "module": "index.ts",
+  "peerDependencies": {
+    "typescript": "^7"
+  }
+}
