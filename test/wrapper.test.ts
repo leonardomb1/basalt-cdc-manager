@@ -210,7 +210,7 @@ test("shutdown force-kills a basalt that ignores the stop signal", async () => {
 
 async function countingBasalt() {
   const path = `${work}/counting`;
-  await Bun.write(path, `#!/bin/bash\n[ "$1" = kernel ] && echo "$$ $PWD" >> ${work}/kernels\nexec basalt "$@"\n`);
+  await Bun.write(path, `#!/bin/bash\n[ "$1" = kernel ] && echo "$$ $PWD" >> ${work}/kernels\nexec ${Bun.env.BASALT ?? "basalt"} "$@"\n`);
   await $`chmod +x ${path}`;
   return path;
 }
